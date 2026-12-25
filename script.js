@@ -125,6 +125,34 @@ const LEAD_COPY = {
     title: "Билет уже куплен",
     hint: "Напишите почту, телефон, повод, имя и пол человека, кому адресован билет. Варианты оформления пришлём на почту.",
   },
+  "next-show": {
+    kicker: "Узнать о новых показах",
+    title: "До новой встречи",
+    hint: "Оставьте свою электронную почту, и мы сообщим вам о дате следующего показа и старте продаж билетов.",
+    submit: "Сообщить мне",
+    success: "Спасибо! Мы сообщим вам о дате следующего показа и старте продаж билетов. До новой встречи!",
+  },
+  tour: {
+    kicker: "Хочу спектакль в своём городе",
+    title: "Возможно, следующая встреча состоится именно в вашем городе.",
+    hint: "Расскажите, где вы хотели бы увидеть «Виновна ли?». Ваши пожелания помогут нам сформировать гастрольный маршрут.",
+    submit: "Хочу спектакль в своём городе",
+    success: "Спасибо! Ваш голос учтён. Возможно, следующая встреча состоится именно в вашем городе.",
+  },
+  "private-show": {
+    kicker: "Частный показ",
+    title: "«Виновна ли?» — только для вас и ваших гостей",
+    hint: "Оставьте контакты, и мы свяжемся с вами, чтобы обсудить формат мероприятия, площадку, даты и стоимость.",
+    submit: "Отправить заявку",
+    success: "Спасибо за вашу заявку! Мы свяжемся с вами для обсуждения деталей мероприятия.",
+  },
+  "show-number": {
+    kicker: "Шоу-номер",
+    title: "Артисты «Виновна ли?» на вашем мероприятии",
+    hint: "Оставьте контакты, и мы свяжемся с вами, чтобы обсудить программу, площадку, даты и стоимость.",
+    submit: "Отправить заявку",
+    success: "Спасибо за вашу заявку! Мы свяжемся с вами для обсуждения деталей мероприятия.",
+  },
 };
 
 const modal = document.getElementById("lead-modal");
@@ -247,6 +275,21 @@ function openLead(kind) {
   document.getElementById("lead-kicker").textContent = copy.kicker;
   document.getElementById("lead-title").textContent = copy.title;
   document.getElementById("lead-hint").textContent = copy.hint;
+  if (submitBtn) submitBtn.textContent = copy.submit || "Отправить";
+  const light = kind === "next-show" || kind === "tour";
+  const eventKind = kind === "private-show" || kind === "show-number";
+  form?.querySelectorAll("[data-field]").forEach((wrap) => {
+    const field = wrap.dataset.field;
+    const hide = (light && field !== "email" && !(kind === "tour" && field === "city"))
+      || (eventKind && field === "comment" ? false : false);
+    wrap.hidden = Boolean(hide) || (light && field === "comment");
+  });
+  if (form?.city) form.city.required = kind === "tour" || eventKind;
+  if (form?.fullName) form.fullName.required = !light;
+  if (form?.phone) form.phone.required = !light;
+  if (form?.telegram) form.telegram.required = !light;
+  if (form?.eventDate) form.eventDate.closest("[data-field]").hidden = !eventKind;
+  if (form?.city) form.city.closest("[data-field]").hidden = !(kind === "tour" || eventKind);
   const comment = form?.comment;
   const commentLabel = document.getElementById("lead-comment-label");
   if (kind === "vip") {
@@ -305,14 +348,24 @@ form?.addEventListener("submit", async (e) => {
     email: form.email.value.trim(),
     phone: form.phone.value.trim(),
     telegram: form.telegram.value.trim(),
+    city: form.city ? form.city.value.trim() : "",
+    eventDate: form.eventDate ? form.eventDate.value.trim() : "",
     comment: form.comment.value.trim(),
     website: form.website.value,
     privacyConsent: Boolean(form.privacyConsent?.checked),
+    mailingConsent: Boolean(form.mailingConsent?.checked),
   };
-  if (!payload.fullName || !payload.email || !payload.phone || !payload.telegram) {
+  const light = payload.kind === "next-show" || payload.kind === "tour";
+  if (!payload.email || (!light && (!payload.fullName || !payload.phone || !payload.telegram))) {
     statusEl.hidden = false;
     statusEl.className = "lead-status is-err";
-    statusEl.textContent = "Заполните имя, почту, телефон и Telegram.";
+    statusEl.textContent = light ? "Укажите электронную почту." : "Заполните имя, почту, телефон и Telegram.";
+    return;
+  }
+  if (payload.kind === "tour" && !payload.city) {
+    statusEl.hidden = false;
+    statusEl.className = "lead-status is-err";
+    statusEl.textContent = "Укажите город.";
     return;
   }
   if (!payload.privacyConsent) {
@@ -345,7 +398,7 @@ form?.addEventListener("submit", async (e) => {
     form.reset();
     statusEl.hidden = false;
     statusEl.className = "lead-status is-ok";
-    statusEl.textContent = "Заявка отправлена. Мы свяжемся с вами.";
+    statusEl.textContent = (LEAD_COPY[payload.kind] && LEAD_COPY[payload.kind].success) || "Заявка отправлена. Мы свяжемся с вами.";
   } catch (err) {
     statusEl.hidden = false;
     statusEl.className = "lead-status is-err";
